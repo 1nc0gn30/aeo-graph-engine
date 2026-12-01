@@ -1,5 +1,5 @@
 """
-Sovereign Multi-Provider AI Gateway for AEO Graph Engine (v2.1.0).
+Sovereign Multi-Provider AI Gateway for AEO Graph Engine (v2.2.0).
 
 Supports 15+ genuine providers across:
   - Offline deterministic heuristic engine (zero egress, zero key)

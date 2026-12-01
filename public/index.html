@@ -60,7 +60,7 @@
         "@id": "https://aeo-graph-engine.netlify.app/#app",
         "name": "AEO Graph Engine & Studio",
         "url": "https://aeo-graph-engine.netlify.app/",
-        "softwareVersion": "2.1.0",
+        "softwareVersion": "2.2.0",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux, macOS, Windows, Web",
         "description": "Zero-dependency Python and browser workbench for Schema.org JSON-LD @graph generation, llms.txt manifests, AI crawler auditing, and 12-tool MCP integration.",
@@ -124,7 +124,7 @@
       <div class="brand-mark" aria-hidden="true">@G</div>
       <div class="brand-title-wrap">
         <h1 class="app-title">AEO Graph Engine &amp; Studio</h1>
-        <span class="version-pill">v2.1.0 · Local Loopback</span>
+        <span class="version-pill">v2.2.0 · Local Loopback</span>
       </div>
     </div>
 
@@ -249,6 +249,7 @@
         <button type="button" class="tab-btn" data-tab="tab-manifests">llms.txt &amp; Robots</button>
         <button type="button" class="tab-btn" data-tab="tab-scanner">Live &amp; HTML Scanner</button>
         <button type="button" class="tab-btn" data-tab="tab-validator">Validator</button>
+        <button type="button" class="tab-btn" data-tab="tab-claims">Claim Matrix</button>
         <button type="button" class="tab-btn" data-tab="tab-ai-hub">AI Providers &amp; Sim</button>
         <button type="button" class="tab-btn" data-tab="tab-mcp">MCP Hub (12 Tools)</button>
         <button type="button" class="tab-btn" data-tab="tab-frameworks">Framework Export</button>
@@ -394,6 +395,29 @@
               <textarea id="inpValidateJson" class="form-textarea" rows="10" placeholder='{"@context": "https://schema.org", "@graph": []}'></textarea>
             </div>
             <div id="validateOutput" style="margin-top:12px;"></div>
+          </div>
+        </section>
+
+        <!-- 5b. Atomic Claim-Evidence Matrix Studio -->
+        <section id="tab-claims" class="tab-pane" aria-label="Claim Matrix Studio">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Atomic Claim-Evidence &amp; Citation Matrix</h2>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="btnAnalyzeClaims">Analyze Claims</button>
+              </div>
+            </div>
+            <p class="card-sub">Extracts atomic claims, scores LLM quotability, and emits Schema.org ClaimReview linked data via <code class="inline-code">POST /api/claims/analyze</code>.</p>
+            <div class="form-group">
+              <label class="form-label" for="inpClaimsText">Document Text (plain, Markdown, or HTML)</label>
+              <textarea id="inpClaimsText" class="form-textarea" rows="8" placeholder="Paste the article, spec, or page copy to analyze…">Our engine processes 50000 events per second with 99.9 percent uptime. The distributed architecture isolates tenant workloads across availability zones.</textarea>
+            </div>
+            <div id="claimsSummary" style="margin-top:12px;"></div>
+            <div id="claimsSvg" class="kg-svg-stage" role="img" aria-label="Claim-evidence matrix diagram" style="margin-top:12px;"></div>
+            <div class="form-group" style="margin-top:12px;">
+              <label class="form-label" for="claimsMarkdown">Matrix Report (Markdown)</label>
+              <textarea id="claimsMarkdown" class="form-textarea" rows="10" readonly></textarea>
+            </div>
           </div>
         </section>
 
@@ -1409,6 +1433,33 @@
         banner.className = 'alert-banner alert-err';
         banner.textContent = 'Validator request failed: ' + err.message;
         out.appendChild(banner);
+      }
+    });
+
+    // Atomic Claim-Evidence Matrix Studio (server-escaped SVG is safe to inject)
+    document.getElementById('btnAnalyzeClaims').addEventListener('click', async () => {
+      const raw = document.getElementById('inpClaimsText').value;
+      const sum = document.getElementById('claimsSummary');
+      const stage = document.getElementById('claimsSvg');
+      const md = document.getElementById('claimsMarkdown');
+      sum.textContent = 'Analyzing…';
+      stage.innerHTML = '';
+      md.value = '';
+      try {
+        const res = await fetch('/api/claims/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: raw })
+        });
+        const data = await res.json();
+        if (!res.ok) { sum.textContent = `Rejected (HTTP ${res.status}): ${data.error || 'unknown'}`; return; }
+        const m = data.matrix || {};
+        const cats = Object.entries(m.category_counts || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
+        sum.textContent = `${m.total_claims} claims · grade ${m.quotability_grade} (${m.mean_quotability_score}/100) · ${cats}`;
+        stage.innerHTML = data.svg || '';
+        md.value = data.markdown || '';
+      } catch (err) {
+        sum.textContent = 'Matrix request failed: ' + err.message;
       }
     });
 

@@ -7,6 +7,7 @@ import os
 import threading
 import urllib.error
 import urllib.request
+from aeo_graph_engine import __version__ as PKG_VERSION
 from aeo_graph_engine.ui_server import start_ui_server
 
 
@@ -32,7 +33,7 @@ def test_ui_server_get_html(monkeypatch):
             data = json.loads(response.read().decode("utf-8"))
             assert data["status"] == "healthy"
             assert data["engine"] == "aeo-graph-engine"
-            assert data["version"] == "2.1.0"
+            assert data["version"] == PKG_VERSION
 
         # Test API Generate
         gen_url = f"http://{host}:{port}/api/generate"

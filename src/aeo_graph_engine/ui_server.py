@@ -1,5 +1,5 @@
 """
-Hardened Loopback Web UI & REST API Server for AEO Graph Engine (v2.1.0).
+Hardened Loopback Web UI & REST API Server for AEO Graph Engine (v2.2.0).
 
 Security & Contract Guarantees:
   - Strict loopback-only CORS via urllib.parse + .port + netloc regex (zero wildcard '*')
@@ -665,6 +665,29 @@ class AEOStudioHTTPHandler(BaseHTTPRequestHandler):
             report = AEODiagnosticReport("API Validation")
             validate_schema_jsonld_dict(schema_obj, report)
             return self._send_json(report.to_dict(), cors_origin=cors_origin)
+
+        if path == "/api/claims/analyze":
+            content = payload.get("content")
+            if not isinstance(content, str) or not content.strip():
+                return self._send_json(
+                    {"error": "Missing required 'content' (non-empty string) field."},
+                    status=400,
+                    cors_origin=cors_origin,
+                )
+            if len(content) > 200000:
+                return self._send_json(
+                    {"error": "'content' exceeds the 200,000 character limit."},
+                    status=400,
+                    cors_origin=cors_origin,
+                )
+            title = payload.get("title")
+            matrix = analyze_claim_evidence_matrix(
+                content, title=title if isinstance(title, str) and title.strip() else None
+            )
+            return self._send_json(
+                {"matrix": matrix.to_dict(), "svg": matrix.to_svg(), "markdown": matrix.to_markdown()},
+                cors_origin=cors_origin,
+            )
 
         if path == "/api/bot-audit":
             target_url = str(payload.get("url", "")).strip()
