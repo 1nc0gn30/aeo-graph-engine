@@ -60,7 +60,7 @@
         "@id": "https://aeo-graph-engine.netlify.app/#app",
         "name": "AEO Graph Engine & Studio",
         "url": "https://aeo-graph-engine.netlify.app/",
-        "softwareVersion": "2.2.0",
+        "softwareVersion": "2.3.0",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux, macOS, Windows, Web",
         "description": "Zero-dependency Python and browser workbench for Schema.org JSON-LD @graph generation, llms.txt manifests, AI crawler auditing, and 12-tool MCP integration.",
@@ -124,7 +124,7 @@
       <div class="brand-mark" aria-hidden="true">@G</div>
       <div class="brand-title-wrap">
         <h1 class="app-title">AEO Graph Engine &amp; Studio</h1>
-        <span class="version-pill">v2.2.0 · Local Loopback</span>
+        <span class="version-pill">v2.3.0 · Local Loopback</span>
       </div>
     </div>
 
@@ -405,6 +405,8 @@
               <h2 class="card-title">Atomic Claim-Evidence &amp; Citation Matrix</h2>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary" id="btnAnalyzeClaims">Analyze Claims</button>
+                <button type="button" class="btn btn-secondary" id="btnCopyMatrix">Copy Report</button>
+                <button type="button" class="btn btn-secondary" id="btnDownloadMatrix">Download .md</button>
               </div>
             </div>
             <p class="card-sub">Extracts atomic claims, scores LLM quotability, and emits Schema.org ClaimReview linked data via <code class="inline-code">POST /api/claims/analyze</code>.</p>
@@ -1454,6 +1456,7 @@
         const data = await res.json();
         if (!res.ok) { sum.textContent = `Rejected (HTTP ${res.status}): ${data.error || 'unknown'}`; return; }
         const m = data.matrix || {};
+        lastMatrixTitle = (m && (m.url_or_title || m.title)) || 'claim-matrix';
         const cats = Object.entries(m.category_counts || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
         sum.textContent = `${m.total_claims} claims · grade ${m.quotability_grade} (${m.mean_quotability_score}/100) · ${cats}`;
         stage.innerHTML = data.svg || '';
@@ -1461,6 +1464,32 @@
       } catch (err) {
         sum.textContent = 'Matrix request failed: ' + err.message;
       }
+    });
+
+    let lastMatrixTitle = 'claim-matrix';
+    function currentMatrixText() {
+      const md = document.getElementById('claimsMarkdown');
+      return md ? md.value : '';
+    }
+    document.getElementById('btnCopyMatrix').addEventListener('click', () => {
+      const txt = currentMatrixText();
+      if (!txt) { showToast('Run Analyze Claims first'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+      showToast('Matrix report copied');
+    });
+    document.getElementById('btnDownloadMatrix').addEventListener('click', () => {
+      const txt = currentMatrixText();
+      if (!txt) { showToast('Run Analyze Claims first'); return; }
+      const safe = String(lastMatrixTitle || 'claim-matrix').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'claim-matrix';
+      const blob = new Blob([txt], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = safe + '.md';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      showToast('Matrix report downloaded');
     });
 
     // Multi-Provider AI Hub (Live Discovery + Test + Live Perception Sim — zero localStorage keys)

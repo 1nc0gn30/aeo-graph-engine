@@ -1,5 +1,5 @@
 """
-Hardened Loopback Web UI & REST API Server for AEO Graph Engine (v2.2.0).
+Hardened Loopback Web UI & REST API Server for AEO Graph Engine (v2.3.0).
 
 Security & Contract Guarantees:
   - Strict loopback-only CORS via urllib.parse + .port + netloc regex (zero wildcard '*')
