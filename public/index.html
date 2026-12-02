@@ -283,6 +283,8 @@
                 <span class="badge badge-ok" id="visEdgeBadge">0 Links</span>
                 <button type="button" class="btn btn-secondary" id="btnRefreshGraph">Refresh Graph</button>
                 <button type="button" class="btn btn-sky" data-copy="codeMermaid">Copy Mermaid</button>
+                <button type="button" class="btn btn-sky" id="btnCopyKgSvg">Copy SVG</button>
+                <button type="button" class="btn btn-secondary" id="btnDownloadKgSvg">Download .svg</button>
               </div>
             </div>
             <p class="card-sub">Driven directly by the active compiled <code class="inline-code">@graph</code> AST and synced automatically when presets or fields change.</p>
@@ -1207,6 +1209,34 @@
       } catch {}
     }
     document.getElementById('btnRefreshGraph').addEventListener('click', refreshVisualizer);
+
+    // Knowledge Graph SVG export (serializes the live rendered <svg>;
+    // zero network calls, zero secret handling — mirrors the matrix export).
+    function currentKgSvgMarkup() {
+      const stage = document.getElementById('kgSvgStage');
+      const svg = stage ? stage.querySelector('svg') : null;
+      return svg ? new XMLSerializer().serializeToString(svg) : '';
+    }
+    document.getElementById('btnCopyKgSvg').addEventListener('click', () => {
+      const markup = currentKgSvgMarkup();
+      if (!markup) { showToast('Refresh Graph first'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(markup).catch(() => {});
+      showToast('Knowledge graph SVG copied');
+    });
+    document.getElementById('btnDownloadKgSvg').addEventListener('click', () => {
+      const markup = currentKgSvgMarkup();
+      if (!markup) { showToast('Refresh Graph first'); return; }
+      const slug = getFormConfig().site_name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'knowledge-graph';
+      const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = slug + '-knowledge-graph.svg';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      showToast('Knowledge graph SVG downloaded');
+    });
 
     // Export ZIP (POST /api/export-zip — zero external JSZip CDN needed)
     document.getElementById('btnExportZip').addEventListener('click', async () => {
