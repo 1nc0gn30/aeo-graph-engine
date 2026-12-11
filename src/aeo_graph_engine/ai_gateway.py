@@ -515,8 +515,21 @@ class AIGateway:
 
     def discover_providers(self) -> Dict[str, Any]:
         """Live-probes local bridges/daemons/CLIs and reports configured cloud providers."""
+        from concurrent.futures import ThreadPoolExecutor
+
         discovered: List[Dict[str, Any]] = []
         recommended: Optional[str] = None
+
+        daemon_ids = [m["id"] for m in PROVIDER_CATALOG if m["group"] == "local_daemon"]
+        daemon_results: Dict[str, Dict[str, Any]] = {}
+        if daemon_ids:
+            with ThreadPoolExecutor(max_workers=min(6, len(daemon_ids))) as pool:
+                futs = {pid: pool.submit(self.test_connection, pid) for pid in daemon_ids}
+                for pid, fut in futs.items():
+                    try:
+                        daemon_results[pid] = fut.result(timeout=2.5)
+                    except Exception:
+                        daemon_results[pid] = {"success": False, "message": "probe timeout"}
 
         for meta in PROVIDER_CATALOG:
             pid = meta["id"]
@@ -524,7 +537,7 @@ class AIGateway:
             if pid == "heuristic":
                 entry.update({"available": True, "status": "online", "latency_ms": 0.1, "models": [meta["default_model"]]})
             elif meta["group"] == "local_daemon":
-                res = self.test_connection(pid)
+                res = daemon_results.get(pid, {"success": False, "message": "offline"})
                 entry.update({
                     "available": bool(res.get("success")),
                     "status": "online" if res.get("success") else "offline",
